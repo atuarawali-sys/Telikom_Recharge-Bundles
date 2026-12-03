@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --bg: #f5f7f9;
+  --panel: #ffffff;
+  --ink: #16202a;
+  --ink-2: #55616e;
+  --ink-3: #8a95a1;
+  --rule: #dfe4ea;
+  --grid: #eceff3;
+  --accent: #0f6e8c;
+  --accent-soft: #e3f0f4;
+  --hover: #f0f4f7;
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s6: #008a17;
+  --good: #0a7d1e;
+  --bad: #c23334;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171c;
+    --panel: #1a2027;
+    --ink: #e8edf1;
+    --ink-2: #a3adb8;
+    --ink-3: #77828e;
+    --rule: #2c343d;
+    --grid: #252c34;
+    --accent: #4fb3d1;
+    --accent-soft: #1d313a;
+    --hover: #212932;
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --s4: #d28e05;
+    --s5: #e24d8b;
+    --s6: #0aac23;
+    --good: #3cc456;
+    --bad: #ef6a6b;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"],
+:root.dark {
+  --bg: #12171c;
+  --panel: #1a2027;
+  --ink: #e8edf1;
+  --ink-2: #a3adb8;
+  --ink-3: #77828e;
+  --rule: #2c343d;
+  --grid: #252c34;
+  --accent: #4fb3d1;
+  --accent-soft: #1d313a;
+  --hover: #212932;
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  --s6: #0aac23;
+  --good: #3cc456;
+  --bad: #ef6a6b;
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 14.5px;
+    line-height: 1.5;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+.font-display {
+  font-family: var(--f-display);
+}
+
+.font-mono-data {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

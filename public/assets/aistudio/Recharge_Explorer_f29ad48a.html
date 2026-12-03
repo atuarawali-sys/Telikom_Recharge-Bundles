@@ -1,0 +1,515 @@
+<title>Recharge Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky filter bar → summary strip → tabbed workspace (KPIs, chart, drill table) */
+:root{
+  --bg:#f5f7f9; --panel:#ffffff; --ink:#16202a; --ink-2:#55616e; --ink-3:#8a95a1;
+  --rule:#dfe4ea; --grid:#eceff3; --accent:#0f6e8c; --accent-soft:#e3f0f4; --hover:#f0f4f7;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17;
+  --good:#0a7d1e; --bad:#c23334;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12171c; --panel:#1a2027; --ink:#e8edf1; --ink-2:#a3adb8; --ink-3:#77828e;
+  --rule:#2c343d; --grid:#252c34; --accent:#4fb3d1; --accent-soft:#1d313a; --hover:#212932;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23;
+  --good:#3cc456; --bad:#ef6a6b; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#12171c; --panel:#1a2027; --ink:#e8edf1; --ink-2:#a3adb8; --ink-3:#77828e;
+  --rule:#2c343d; --grid:#252c34; --accent:#4fb3d1; --accent-soft:#1d313a; --hover:#212932;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23;
+  --good:#3cc456; --bad:#ef6a6b; color-scheme:dark }
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14.5px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--rule)}
+.bar-in,.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar-in{padding-block:10px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.brand{font-family:var(--f-display);font-weight:700;font-size:20px;margin-right:auto}
+.ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ctl label{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}
+select,input[type=date],input[type=search]{font:inherit;font-size:13.5px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:5px 8px;min-width:0}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink-2);padding:5px 10px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wrap{padding-block:18px 60px;display:grid;gap:18px}
+.loading{color:var(--ink-2);font-family:var(--f-mono);font-size:13px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;display:grid;gap:2px;min-width:0}
+.kpi .l{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-family:var(--f-display);font-weight:700;font-size:24px;font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi .d{font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.up{color:var(--good)} .down{color:var(--bad)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);overflow-x:auto}
+.tabs button{font:inherit;font-weight:600;font-size:14.5px;background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px clamp(12px,2.5vw,22px);display:grid;gap:12px;min-width:0}
+.ph{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+h2{font-family:var(--f-display);font-weight:600;font-size:19px;margin:0}
+.crumb{display:flex;gap:6px;align-items:center;font-size:13.5px;flex-wrap:wrap}
+.crumb button{font:inherit;background:none;border:0;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
+.note{font-size:12.5px;color:var(--ink-3);margin:0}
+.chart{position:relative;height:320px;min-width:0}
+.chart.s{height:230px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbl{overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--rule);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);font-weight:600;font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.03em;cursor:pointer;user-select:none}
+th:first-child,td:first-child{text-align:left}
+td{font-variant-numeric:tabular-nums}
+td.name{font-family:var(--f-body);white-space:normal;min-width:200px}
+tr.click{cursor:pointer} tr.click:hover,tr.click:focus-visible{background:var(--hover)}
+tr.tot td{font-weight:600;background:var(--accent-soft)}
+.key{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.shbar{display:inline-block;height:6px;border-radius:3px;background:var(--accent);opacity:.55;vertical-align:middle;margin-left:6px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{font:inherit;font-size:13px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:6px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.toast{font-size:12.5px;color:var(--good)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="bar"><div class="bar-in">
+  <div class="brand">Recharge Explorer</div>
+  <div class="ctl"><label class="btn" for="files" style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);cursor:pointer">Load Excel files</label><input type="file" id="files" multiple accept=".xlsx,.xls,.csv" style="position:absolute;width:1px;height:1px;opacity:0"></div>
+  <div class="ctl"><label for="preset">Period</label>
+    <select id="preset">
+      <option value="7">Last 7 days</option><option value="28" selected>Last 4 weeks</option><option value="mtd">Month to date</option>
+      <option value="lm">Last full month</option><option value="ytd">Year to date</option><option value="py" id="opt-py">Last year</option>
+      <option value="ppy" id="opt-ppy">Year before</option><option value="all">All (2022 to date)</option><option value="custom">Custom</option>
+    </select>
+    <input type="date" id="from" aria-label="From date"><input type="date" id="to" aria-label="To date">
+  </div>
+  <div class="ctl"><label>View by</label><div class="seg" id="gran"><button data-v="day" aria-pressed="true">Day</button><button data-v="week" aria-pressed="false">Week</button><button data-v="month" aria-pressed="false">Month</button></div></div>
+  <div class="ctl"><label for="net">Network</label><select id="net"><option value="mobile" selected>Mobile</option><option value="fixed">Fixed (FBB+FWB)</option><option value="all">All</option></select></div>
+</div></div>
+
+<div class="wrap">
+  <p class="loading" id="loading">Loading recharge data…</p>
+  <div class="panel" id="empty" hidden>
+    <h2>Load your recharge exports</h2>
+    <p>Click <b>Load Excel files</b> at the top and select the exports from your Recharge folder (you can select them all at once). Each file is recognised by its column headings, so the file names don't matter.</p>
+    <ul style="margin:0;padding-left:20px;display:grid;gap:4px">
+      <li><b>RECHARGE</b>: value and number of recharges (needed for the summary and frequency)</li>
+      <li><b>RECHARGE_CHANNEL</b>: Channels tab</li>
+      <li><b>RECHARGE_BY_CARD_VALUE</b>: Amounts tab</li>
+      <li><b>BUNDLES</b>: Plans tab</li>
+      <li><b>ACTIVE_SUBS_RECHARGING</b>, daily and monthly: subscriber counts for recharge frequency</li>
+    </ul>
+    <p class="note">Files are read in your browser and nothing is uploaded anywhere. The last data you loaded is remembered on this device, so you only reload when you have new exports.</p>
+  </div>
+  <p class="note" id="status" role="status"></p>
+  <div class="strip" id="strip"></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-plans" aria-selected="true" data-tab="plans">Plans</button>
+    <button role="tab" id="t-amounts" aria-selected="false" data-tab="amounts">Amounts</button>
+    <button role="tab" id="t-channels" aria-selected="false" data-tab="channels">Channels</button>
+    <button role="tab" id="t-freq" aria-selected="false" data-tab="freq">Recharge frequency</button>
+  </div>
+  <div id="view"></div>
+  <p class="note">CBS and OCS combined, values in Kina. Δ prior = vs the same number of days immediately before. Δ LY = vs the same days 52 weeks earlier, so weekdays and pay cycles line up. Click a row to drill in, and click a column header to sort.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+let D0 = Date.UTC(2022,0,1), LAST = 1796; const DAY = 864e5;
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const dt = i => new Date(D0 + i*DAY);
+const iso = i => dt(i).toISOString().slice(0,10);
+const fromIso = s => Math.round((Date.parse(s+'T00:00:00Z') - D0)/DAY);
+const dow = i => dt(i).getUTCDay();
+const ym = i => { const d = dt(i); return d.getUTCFullYear()*100 + d.getUTCMonth()+1; };
+const fmtDay = i => { const d = dt(i); return `${String(d.getUTCDate()).padStart(2,'0')} ${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; };
+const K = v => { const a = Math.abs(v); return a>=1e6 ? 'K'+(v/1e6).toFixed(2)+'M' : a>=1e3 ? 'K'+(v/1e3).toFixed(1)+'k' : 'K'+v.toFixed(0); };
+const N = v => Math.round(v).toLocaleString('en-US');
+const pct = v => (v==null||!isFinite(v)) ? '–' : (v>0?'+':'')+(v*100).toFixed(1)+'%';
+const dcls = v => (v==null||!isFinite(v)||Math.abs(v)<0.0005) ? '' : v>0 ? 'up' : 'down';
+const arrow = v => (v==null||!isFinite(v)||Math.abs(v)<0.0005) ? '' : v>0 ? '▲ ' : '▼ ';
+const chg = (a,b) => (b && isFinite(b)) ? a/b-1 : null;
+
+let DATA = null, chart = null, chart2 = null;
+const S = { from: LAST-27, to: LAST, gran: 'day', net: 'mobile', tab: 'plans', metric: 'a', drill: null, search: '', sort: { k: 'a', dir: -1 }, cardType: -1 };
+
+// ---------- buckets ----------
+function bkey(i){ if (S.gran==='day') return i; if (S.gran==='week') return i - ((dow(i)+6)%7); return ym(i); }
+function blabel(k){ if (S.gran==='month') return MON[(k%100)-1]+' '+String(Math.floor(k/100)).slice(2); if (S.gran==='week') return 'Wk '+fmtDay(k); return fmtDay(k); }
+function buckets(){ const out=[]; let last=null; for(let i=S.from;i<=S.to;i++){ const k=bkey(i); if(k!==last){ out.push(k); last=k; } } return out; }
+
+// ---------- network filters ----------
+const netOK = {
+  rech: n => S.net==='all' || (S.net==='mobile' ? n===0 : n>0),
+  chan: n => S.net==='all' || (S.net==='mobile' ? n===0 : (n===1||n===2)),
+  plan: n => S.net==='all' || (S.net==='mobile' ? n===0 : n===1),
+  subs: n => S.net==='all' || (S.net==='mobile' ? n===0 : n>0)
+};
+
+// generic aggregate: rows have day at [0]; ent(r) -> key or null; vals: list of row indexes to sum
+function agg(rows, f, t, ent, vals, series){
+  const tot = new Map(), ser = series ? new Map() : null;
+  for (const r of rows){ const d=r[0]; if (d<f||d>t) continue; const e=ent(r); if (e==null) continue;
+    let o = tot.get(e); if(!o){ o = vals.map(()=>0); tot.set(e,o); } for (let j=0;j<vals.length;j++) o[j]+=r[vals[j]];
+    if (ser){ const k=bkey(d); let m=ser.get(e); if(!m){ m=new Map(); ser.set(e,m); } let s=m.get(k); if(!s){ s=vals.map(()=>0); m.set(k,s); } for (let j=0;j<vals.length;j++) s[j]+=r[vals[j]]; }
+  }
+  return { tot, ser };
+}
+const span = () => S.to - S.from + 1;
+const prior = () => S.from - span() < 0 ? [1,0] : [S.from - span(), S.from - 1];
+const lastyr = () => S.from - 364 < 0 ? [1,0] : [S.from - 364, S.to - 364];
+
+// ---------- summary strip ----------
+function strip(){
+  const ent = r => netOK.rech(r[1]) ? 0 : null;
+  const cur = agg(DATA.rech.rows, S.from, S.to, ent, [2,3]).tot.get(0) || [0,0];
+  const pr = agg(DATA.rech.rows, ...prior(), ent, [2,3]).tot.get(0) || [NaN,NaN];
+  const ly = agg(DATA.rech.rows, ...lastyr(), ent, [2,3]).tot.get(0) || [NaN,NaN];
+  const subsAvg = (f,t) => { let s=0,n=0; const m=new Map(); for(const r of DATA.subs.daily){ if(r[0]<f||r[0]>t||!netOK.subs(r[1])) continue; m.set(r[0],(m.get(r[0])||0)+r[2]); } for (const v of m.values()){ s+=v; n++; } return n ? s/n : null; };
+  const sc = subsAvg(S.from,S.to), sp = subsAvg(...prior()), sl = subsAvg(...lastyr());
+  const tile = (l,v,a,b) => `<div class="kpi"><span class="l">${l}</span><span class="v">${v}</span><span class="d"><span class="${dcls(a)}">${arrow(a)}${pct(a)}</span> prior · <span class="${dcls(b)}">${arrow(b)}${pct(b)}</span> LY</span></div>`;
+  $('strip').innerHTML =
+    tile('Recharge value', K(cur[0]), chg(cur[0],pr[0]), chg(cur[0],ly[0])) +
+    tile('Recharges', N(cur[1]), chg(cur[1],pr[1]), chg(cur[1],ly[1])) +
+    tile('Avg recharge', 'K'+(cur[0]/cur[1]||0).toFixed(2), chg(cur[0]/cur[1],pr[0]/pr[1]), chg(cur[0]/cur[1],ly[0]/ly[1])) +
+    tile('Avg daily value', K(cur[0]/span()), chg(cur[0],pr[0]), chg(cur[0],ly[0])) +
+    (sc!=null ? tile('Subs recharging / day', N(sc), sp?chg(sc,sp):null, sl?chg(sc,sl):null)
+              : `<div class="kpi"><span class="l">Subs recharging / day</span><span class="v">–</span><span class="d">Daily subscriber counts start 1 Jan 2026</span></div>`);
+}
+
+// ---------- chart ----------
+function palette(){ return ['--s1','--s2','--s3','--s4','--s5','--s6'].map(css); }
+function baseOpts(yfmt){
+  const ink2=css('--ink-2'), grid=css('--grid');
+  return { responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:'index',intersect:false},
+    plugins:{ legend:{labels:{color:ink2,boxWidth:14,boxHeight:3,font:{size:12}}},
+      tooltip:{backgroundColor:css('--panel'),titleColor:css('--ink'),bodyColor:css('--ink'),borderColor:css('--rule'),borderWidth:1,padding:10,bodyFont:{family:css('--f-mono'),size:12},
+        callbacks:{label:c=>` ${c.dataset.label}: ${yfmt(c.raw)}`}} },
+    scales:{ x:{grid:{display:false},ticks:{color:ink2,maxRotation:0,autoSkip:true,maxTicksLimit:10,font:{size:11}},border:{color:css('--rule')}},
+             y:{grid:{color:grid},border:{display:false},ticks:{color:ink2,font:{size:11},callback:v=>yfmt(v)},beginAtZero:true} } };
+}
+function lineChart(canvasId, labels, sets, yfmt, keep){
+  const P = palette();
+  const ds = sets.map((s,i)=>({ label:s.label, data:s.data, borderColor:s.color||P[i%6], backgroundColor:s.color||P[i%6], borderWidth:2, borderDash:s.dash||[], pointRadius:labels.length<40?2.5:0, pointHoverRadius:5, tension:.2, spanGaps:true }));
+  const c = new Chart($(canvasId), { type:'line', data:{labels,datasets:ds}, options: baseOpts(yfmt) });
+  if (keep==='2') { if(chart2) chart2.destroy(); chart2=c; } else { if(chart) chart.destroy(); chart=c; }
+}
+function barChart(canvasId, labels, sets, yfmt){
+  const P = palette();
+  const c = new Chart($(canvasId), { type:'bar', data:{labels, datasets:sets.map((s,i)=>({label:s.label,data:s.data,backgroundColor:s.color||P[i%6],borderRadius:4,borderSkipped:'start'}))}, options: baseOpts(yfmt) });
+  if(chart2) chart2.destroy(); chart2=c;
+}
+
+// ---------- drill table (shared by plans / amounts / channels) ----------
+function drillTable(cfg){
+  // cfg: {title, crumbs, rows:[{id,name,a,q,pa,la}], hasQty, onClick, keyColors}
+  const tot = cfg.rows.reduce((s,r)=>({a:s.a+r.a,q:s.q+r.q,pa:s.pa+r.pa,la:s.la+r.la}),{a:0,q:0,pa:0,la:0});
+  const k = S.sort.k, dir = S.sort.dir;
+  const val = r => k==='name' ? r.name.toLowerCase() : k==='avg' ? (r.q? r.a/r.q : 0) : k==='dp' ? (chg(r.a,r.pa)??-9) : k==='dl' ? (chg(r.a,r.la)??-9) : k==='sh' ? r.a : r[k];
+  const rows = cfg.rows.slice().sort((x,y)=> (val(x)>val(y)?1:val(x)<val(y)?-1:0)*dir);
+  const maxA = Math.max(...cfg.rows.map(r=>r.a), 1);
+  const th = (key,label) => `<th data-k="${key}" aria-sort="${k===key?(dir>0?'ascending':'descending'):'none'}">${label}${k===key?(dir>0?' ↑':' ↓'):''}</th>`;
+  let h = `<table><thead><tr>${th('name',cfg.nameLabel||'Name')}${th('a','Value')}${th('sh','Share')}${cfg.hasQty?th('q','Count')+th('avg','Avg K'):''}${th('dp','Δ prior')}${th('dl','Δ LY')}</tr></thead><tbody>`;
+  h += `<tr class="tot"><td>Total (${cfg.rows.length})</td><td>${K(tot.a)}</td><td>100%</td>${cfg.hasQty?`<td>${N(tot.q)}</td><td>${tot.q?(tot.a/tot.q).toFixed(2):'–'}</td>`:''}<td class="${dcls(chg(tot.a,tot.pa))}">${arrow(chg(tot.a,tot.pa))}${pct(chg(tot.a,tot.pa))}</td><td class="${dcls(chg(tot.a,tot.la))}">${arrow(chg(tot.a,tot.la))}${pct(chg(tot.a,tot.la))}</td></tr>`;
+  for (const r of rows){
+    const sh = tot.a ? r.a/tot.a : 0, dp = chg(r.a,r.pa), dl = chg(r.a,r.la);
+    const key = cfg.keyColors && cfg.keyColors.has(r.id) ? `<span class="key" style="background:${cfg.keyColors.get(r.id)}"></span>` : '';
+    h += `<tr class="${cfg.onClick?'click':''}" ${cfg.onClick?`tabindex="0" data-id="${r.id}"`:''}><td class="name">${key}${esc(r.name)}${r.sub?` <span class="note">${esc(r.sub)}</span>`:''}</td><td>${K(r.a)}</td><td>${(sh*100).toFixed(1)}%<span class="shbar" style="width:${Math.max(2,r.a/maxA*48)}px"></span></td>${cfg.hasQty?`<td>${N(r.q)}</td><td>${r.q?(r.a/r.q).toFixed(2):'–'}</td>`:''}<td class="${dcls(dp)}">${arrow(dp)}${pct(dp)}</td><td class="${dcls(dl)}">${arrow(dl)}${pct(dl)}</td></tr>`;
+  }
+  h += '</tbody></table>';
+  return { html: h, tot };
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function wireTable(el, onClick){
+  el.querySelectorAll('th').forEach(th => th.onclick = () => { const k = th.dataset.k; S.sort = { k, dir: S.sort.k===k ? -S.sort.dir : (k==='name'?1:-1) }; render(); });
+  if (onClick) el.querySelectorAll('tr.click').forEach(tr => { tr.onclick = () => onClick(tr.dataset.id); tr.onkeydown = e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); onClick(tr.dataset.id); } }; });
+}
+function copyTable(btnId, toastId){
+  $(btnId).onclick = () => {
+    const t = document.querySelector('#view table'); if (!t) return;
+    const txt = [...t.rows].map(r => [...r.cells].map(c => c.innerText.replace(/[▲▼↑↓]\s?/g,'').trim()).join('\t')).join('\n');
+    const done = () => { $(toastId).textContent = 'Copied. Paste into Excel or Word.'; setTimeout(()=>$(toastId).textContent='',2500); };
+    try { navigator.clipboard.writeText(txt).then(done).catch(()=>{ $(toastId).textContent = 'Copy blocked here. Select the table and copy manually.'; }); } catch(e){ $(toastId).textContent = 'Copy blocked here. Select the table and copy manually.'; }
+  };
+}
+
+// build rows for an entity aggregation and chart top-N series
+function entityView(opts){
+  // opts: rows, ent, vals [a,q?], nameOf(id), subOf?, hasQty, title, crumbs html, onClick, emptyNote
+  const cur = agg(opts.rows, S.from, S.to, opts.ent, opts.vals, true);
+  const pr = agg(opts.rows, ...prior(), opts.ent, opts.vals).tot;
+  const ly = agg(opts.rows, ...lastyr(), opts.ent, opts.vals).tot;
+  const rows = [...cur.tot.entries()].map(([id,v]) => ({ id, name: opts.nameOf(id), sub: opts.subOf?opts.subOf(id):'', a: v[0], q: opts.hasQty? v[1]:0, pa: (pr.get(id)||[0])[0], la: (ly.get(id)||[0])[0] })).filter(r => r.a!==0 || r.q!==0);
+  const metricIdx = (S.metric==='q' && opts.hasQty) ? 1 : 0;
+  const top = rows.slice().sort((x,y)=>(metricIdx?y.q-x.q:y.a-x.a)).slice(0,6);
+  const P = palette(), colors = new Map(top.map((r,i)=>[r.id,P[i]]));
+  const bk = buckets(), labels = bk.map(blabel);
+  const sets = top.map(r => ({ label: r.name, color: colors.get(r.id), data: bk.map(k => { const s = cur.ser.get(r.id)?.get(k); return s ? s[metricIdx] : 0; }) }));
+  const t = drillTable({ rows, hasQty: opts.hasQty, onClick: opts.onClick, keyColors: colors, nameLabel: opts.nameLabel });
+  $('view').innerHTML = `<div class="panel">
+    <div class="ph"><div style="display:grid;gap:2px"><h2>${opts.title}</h2><div class="crumb">${opts.crumbs||''}</div></div>
+      <div class="tools">${opts.extraTools||''}${opts.hasQty?`<div class="seg" id="metric"><button data-v="a" aria-pressed="${S.metric==='a'}">Value</button><button data-v="q" aria-pressed="${S.metric==='q'}">Count</button></div>`:''}</div></div>
+    <div class="chart"><canvas id="c1" aria-label="${opts.title} over time"></canvas></div>
+    <p class="note">${rows.length>6?`Chart shows the top 6 by ${metricIdx?'count':'value'} in the period. All ${rows.length} are in the table.`:''} ${opts.emptyNote||''}</p>
+    <div class="ph"><span class="note">${opts.onClick?'Click a row to drill down.':''}</span><div class="tools"><button class="btn" id="copy">Copy table</button><span class="toast" id="toast" role="status"></span></div></div>
+    <div class="tbl">${t.html}</div></div>`;
+  lineChart('c1', labels, sets, metricIdx ? (v=>N(v)) : (v=>K(v)));
+  wireTable($('view'), opts.onClick);
+  copyTable('copy','toast');
+  const m = $('metric'); if (m) m.querySelectorAll('button').forEach(b => b.onclick = () => { S.metric = b.dataset.v; render(); });
+  if (opts.after) opts.after();
+}
+
+// ---------- tabs ----------
+function viewPlans(){
+  const B = DATA.bund, plans = B.plans;
+  const q = S.search.trim().toLowerCase();
+  const search = `<input type="search" id="psearch" placeholder="Search plans (e.g. 5GB, MOA)" value="${esc(S.search)}" aria-label="Search plans">`;
+  const after = () => { const el = $('psearch'); el.oninput = () => { S.search = el.value; const pos = el.selectionStart; render(); const n=$('psearch'); n.focus(); n.setSelectionRange(pos,pos); }; };
+  if (S.drill==null && !q){
+    entityView({ rows:B.rows, vals:[2,3], hasQty:true, nameLabel:'Bundle category',
+      ent: r => { const p = plans[r[1]]; return netOK.plan(p.net) ? p.c : null; },
+      nameOf: id => B.cats[id], title:'Plans by category', crumbs:'All categories',
+      onClick: id => { S.drill = +id; S.sort = {k:'a',dir:-1}; render(); }, extraTools: search, after });
+  } else {
+    const inCat = p => (S.drill==null || p.c===S.drill) && (!q || p.n.toLowerCase().includes(q) || B.cats[p.c].toLowerCase().includes(q));
+    entityView({ rows:B.rows, vals:[2,3], hasQty:true, nameLabel:'Plan',
+      ent: r => { const p = plans[r[1]]; return (netOK.plan(p.net) && inCat(p)) ? r[1] : null; },
+      nameOf: id => plans[id].n, subOf: id => (S.drill==null? B.cats[plans[id].c] : '') + (S.net==='all' ? (plans[id].net?' · Fixed':' · Mobile') : ''),
+      title: S.drill!=null ? B.cats[S.drill]+' plans' : 'Plans matching "'+esc(S.search)+'"',
+      crumbs: `<button id="up">All categories</button> › ${S.drill!=null?esc(B.cats[S.drill]):'Search'}`,
+      extraTools: search, after: () => { after(); $('up').onclick = () => { S.drill=null; S.search=''; render(); }; } });
+  }
+}
+function viewAmounts(){
+  const C = DATA.card;
+  const typeSel = `<select id="ctype" aria-label="Card type"><option value="-1">All cards</option>${C.types.map((t,i)=>`<option value="${i}" ${S.cardType===i?'selected':''}>${t}</option>`).join('')}</select>`;
+  entityView({ rows:C.rows, vals:[3,4], hasQty:true, nameLabel:'Card value',
+    ent: r => (S.cardType<0 || r[2]===S.cardType) ? r[1] : null,
+    nameOf: id => 'K'+C.values[id]+' card', title:'Recharge amounts by card value', crumbs:'Physical recharge cards (RaitKad / TopKad)',
+    extraTools: typeSel,
+    emptyNote: S.net==='fixed' ? 'Recharge cards are mobile only, so the network filter does not apply here.' : 'Cards make up about 60% of mobile recharge value. The rest is e-top-up through USSD, banks and EVD (see Channels).',
+    after: () => { $('ctype').onchange = e => { S.cardType = +e.target.value; render(); }; } });
+}
+function viewChannels(){
+  const C = DATA.chan, l3 = C.l3;
+  const l2names = [...new Set(l3.map(x=>x.l2))];
+  if (S.drill==null){
+    entityView({ rows:C.rows, vals:[3], hasQty:false, nameLabel:'Channel',
+      ent: r => netOK.chan(r[2]) ? l2names.indexOf(l3[r[1]].l2) : null,
+      nameOf: id => l2names[id], title:'Recharge by channel', crumbs:'All channels',
+      onClick: id => { S.drill = +id; S.sort={k:'a',dir:-1}; render(); },
+      emptyNote:'The channel file has value only, no count.' });
+  } else {
+    const nm = l2names[S.drill];
+    entityView({ rows:C.rows, vals:[3], hasQty:false, nameLabel:'Sub-channel',
+      ent: r => (netOK.chan(r[2]) && l3[r[1]].l2===nm) ? r[1] : null,
+      nameOf: id => l3[id].l3, title: esc(nm)+' sub-channels', crumbs:`<button id="up">All channels</button> › ${esc(nm)}`,
+      after: () => { $('up').onclick = () => { S.drill=null; render(); }; } });
+  }
+}
+function viewFreq(){
+  // per bucket: value, recharges, subs, recharges per sub
+  const R = DATA.rech.rows, bk = buckets();
+  const byB = new Map(), byDay = new Map();
+  for (const r of R){ if (r[0]<S.from||r[0]>S.to||!netOK.rech(r[1])) continue; const k=bkey(r[0]);
+    const o = byB.get(k)||{a:0,q:0,days:new Set()}; o.a+=r[2]; o.q+=r[3]; o.days.add(r[0]); byB.set(k,o);
+    const dd = byDay.get(r[0])||{a:0,q:0}; dd.a+=r[2]; dd.q+=r[3]; byDay.set(r[0],dd); }
+  const subsD = new Map(); for (const r of DATA.subs.daily){ if (r[0]<S.from||r[0]>S.to||!netOK.subs(r[1])) continue; subsD.set(r[0],(subsD.get(r[0])||0)+r[2]); }
+  const subsM = new Map(); for (const r of DATA.subs.monthly){ if(!netOK.subs(r[1])) continue; subsM.set(r[0],(subsM.get(r[0])||0)+r[2]); }
+  const rows = bk.map(k => { const o = byB.get(k)||{a:0,q:0,days:new Set()}; let subs=null, rps=null, basis='';
+    if (S.gran==='month'){ subs = subsM.get(k)??null; rps = subs ? o.q/subs : null; basis='per month'; }
+    else { let s=0,n=0,qq=0; for (const d of o.days){ if (subsD.has(d)){ s+=subsD.get(d); qq+=byDay.get(d).q; n++; } } if (n){ subs = s/n; rps = qq/s; } basis = S.gran==='week' ? 'avg per day' : 'per day'; }
+    return { k, label: blabel(k), a:o.a, q:o.q, avg:o.q?o.a/o.q:0, subs, rps, vps: subs? o.a/(S.gran==='month'?subs:subs*o.days.size) : null, n:o.days.size, basis }; });
+  // weekday & day-of-month profiles (avg per day in range)
+  const wd = WD.map(()=>({a:0,q:0,n:0,s:0,sn:0})), dm = Array.from({length:31},()=>({a:0,q:0,n:0}));
+  for (const [d,o] of byDay){ const w=wd[dow(d)]; w.a+=o.a; w.q+=o.q; w.n++; if (subsD.has(d)){ w.s+=o.q/subsD.get(d); w.sn++; } const m=dm[dt(d).getUTCDate()-1]; m.a+=o.a; m.q+=o.q; m.n++; }
+  const order=[1,2,3,4,5,6,0];
+  const subsNote = S.gran==='month' ? 'Recharges per sub = recharges in the month ÷ unique subscribers who recharged that month.' : 'Recharges per sub = recharges ÷ unique subscribers recharging that day. Daily subscriber counts start 1 Jan 2026; switch to Month for earlier years.';
+  const hasRps = rows.some(r=>r.rps!=null);
+  $('view').innerHTML = `<div class="panel">
+    <div class="ph"><h2>Recharge frequency by ${S.gran}</h2><div class="tools"><div class="seg" id="fm"><button data-v="rps" aria-pressed="${S.metric!=='q'&&S.metric!=='a'}">Recharges per sub</button><button data-v="q" aria-pressed="${S.metric==='q'}">Recharges</button><button data-v="a" aria-pressed="${S.metric==='a'}">Value</button></div></div></div>
+    <div class="chart"><canvas id="c1" aria-label="Recharge frequency over time"></canvas></div>
+    <p class="note">${subsNote}${S.gran==='month'&&rows.length&&rows[rows.length-1].n<28?' The latest month is incomplete, so it is left off the chart (it stays in the table).':''}</p>
+    <div class="two">
+      <div><h2 style="font-size:16px">By weekday (avg per day in period)</h2><div class="chart s"><canvas id="c2" aria-label="Weekday profile"></canvas></div></div>
+      <div><h2 style="font-size:16px">By day of month (avg recharges per day)</h2><div class="chart s"><canvas id="c3" aria-label="Day of month profile"></canvas></div></div>
+    </div>
+    <div class="ph"><span class="note">One row per ${S.gran}.</span><div class="tools"><button class="btn" id="copy">Copy table</button><span class="toast" id="toast" role="status"></span></div></div>
+    <div class="tbl"><table><thead><tr><th>${S.gran==='day'?'Date':S.gran==='week'?'Week starting':'Month'}</th><th>Value</th><th>Recharges</th><th>Avg K</th><th>Subs recharging${S.gran==='week'?' (avg/day)':''}</th><th>Recharges / sub</th><th>Value / sub</th></tr></thead><tbody>
+    ${rows.slice().reverse().map(r=>`<tr><td>${r.label}${r.n && S.gran!=='day' && r.n < (S.gran==='week'?7:28) ? ' <span class="note">('+r.n+' days)</span>':''}</td><td>${K(r.a)}</td><td>${N(r.q)}</td><td>${r.avg.toFixed(2)}</td><td>${r.subs!=null?N(r.subs):'–'}</td><td>${r.rps!=null?r.rps.toFixed(2):'–'}</td><td>${r.vps!=null?'K'+r.vps.toFixed(2):'–'}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
+  const P = palette();
+  const m = (S.metric==='q'||S.metric==='a') ? S.metric : 'rps';
+  if (m==='rps' && !hasRps) { $('c1').parentElement.insertAdjacentHTML('afterbegin','<p class="note" style="position:absolute;inset:40% 0 auto;text-align:center">No subscriber counts for this period at this view. Switch to Month, or pick dates in 2026.</p>'); }
+  lineChart('c1', rows.map(r=>r.label), [{ label: m==='rps'?'Recharges per sub':m==='q'?'Recharges':'Value', data: rows.map(r=> m==='rps'?(r.rps!=null && !(S.gran==='month' && r.n<28 && r.k===rows[rows.length-1].k)?+r.rps.toFixed(3):null) : m==='q'?r.q:r.a), color:P[0] }], m==='rps'?(v=>v==null?'–':(+v).toFixed(2)):m==='q'?(v=>N(v)):(v=>K(v)));
+  if (m==='rps') chart.options.scales.y.beginAtZero = false, chart.update();
+  const wdHasS = wd.some(w=>w.sn);
+  barChart('c2', order.map(i=>WD[i]), [ wdHasS && m==='rps' ? { label:'Recharges per sub', data: order.map(i=> wd[i].sn? +(wd[i].s/wd[i].sn).toFixed(3):null), color:P[0] } : m==='a' ? { label:'Avg value per day', data: order.map(i=> wd[i].n? wd[i].a/wd[i].n:0), color:P[0] } : { label:'Avg recharges per day', data: order.map(i=> wd[i].n? wd[i].q/wd[i].n:0), color:P[0] } ], m==='a'?(v=>K(v)):m==='rps'&&wdHasS?(v=>(+v).toFixed(3)):(v=>N(v)));
+  if (m==='rps' && wdHasS) { chart2.options.scales.y.beginAtZero=false; chart2.update(); }
+  const c2 = chart2; chart2 = null;
+  barChart('c3', dm.map((_,i)=>i+1), [{ label:'Avg recharges per day', data: dm.map(x=> x.n? x.q/x.n : 0), color:P[2] }], v=>N(v));
+  window._extraCharts = [c2];
+  $('fm').querySelectorAll('button').forEach(b => b.onclick = () => { S.metric = b.dataset.v; render(); });
+  copyTable('copy','toast');
+}
+
+// ---------- render ----------
+const NEEDS = { plans:['bund','BUNDLES'], amounts:['card','RECHARGE_BY_CARD_VALUE'], channels:['chan','RECHARGE_CHANNEL'], freq:['rech','RECHARGE'] };
+function render(){
+  if (!DATA) return;
+  if (!DATA.rech) DATA.rech = { rows: [] }; if (!DATA.subs) DATA.subs = { daily: [], monthly: [] };
+  const need = NEEDS[S.tab];
+  if (!DATA[need[0]] || (need[0]==='rech' && !DATA.rech.rows.length)) {
+    if (chart){ chart.destroy(); chart=null; } if (chart2){ chart2.destroy(); chart2=null; }
+    $('from').value = iso(S.from); $('to').value = iso(S.to); strip();
+    $('view').innerHTML = `<div class="panel"><h2>No data for this tab yet</h2><p>Load the <b>${need[1]}</b> export to see this tab.</p></div>`; return;
+  }
+  (window._extraCharts||[]).forEach(c=>c&&c.destroy()); window._extraCharts=[];
+  if (chart){ chart.destroy(); chart=null; } if (chart2){ chart2.destroy(); chart2=null; }
+  $('from').value = iso(S.from); $('to').value = iso(S.to);
+  strip();
+  ({plans:viewPlans, amounts:viewAmounts, channels:viewChannels, freq:viewFreq})[S.tab]();
+}
+function applyPreset(p){
+  const t = LAST, d = dt(t), y = d.getUTCFullYear(), m = d.getUTCMonth();
+  const at = (yy,mm,dd) => Math.round((Date.UTC(yy,mm,dd)-D0)/DAY);
+  if (p==='7'){ S.from=t-6; S.to=t; } else if (p==='28'){ S.from=t-27; S.to=t; }
+  else if (p==='mtd'){ S.from=at(y,m,1); S.to=t; } else if (p==='lm'){ S.from=at(y,m-1,1); S.to=at(y,m,0); }
+  else if (p==='ytd'){ S.from=at(y,0,1); S.to=t; } else if (p==='py'){ S.from=Math.max(0,at(y-1,0,1)); S.to=at(y-1,11,31); }
+  else if (p==='ppy'){ S.from=Math.max(0,at(y-2,0,1)); S.to=at(y-2,11,31); } else if (p==='all'){ S.from=0; S.to=t; }
+  if (p==='ytd'||p==='py'||p==='ppy'||p==='all') setGran(S.gran==='day'?'month':S.gran,false);
+  if (p==='7'||p==='28') setGran('day',false);
+}
+function setGran(g, r=true){ S.gran=g; $('gran').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===g)); if (r) render(); }
+
+$('preset').onchange = e => { if (e.target.value!=='custom'){ applyPreset(e.target.value); render(); } };
+$('from').onchange = e => { const v = fromIso(e.target.value); if (isFinite(v)){ S.from = Math.max(0,Math.min(v,S.to)); $('preset').value='custom'; render(); } };
+$('to').onchange = e => { const v = fromIso(e.target.value); if (isFinite(v)){ S.to = Math.min(LAST,Math.max(v,S.from)); $('preset').value='custom'; render(); } };
+$('from').min = $('to').min = iso(0); $('from').max = $('to').max = iso(LAST);
+$('gran').querySelectorAll('button').forEach(b => b.onclick = () => setGran(b.dataset.v));
+$('net').onchange = e => { S.net = e.target.value; render(); };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  S.tab = b.dataset.tab; S.drill = null; S.search=''; S.sort={k:'a',dir:-1}; S.metric = S.tab==='freq' ? 'rps' : 'a';
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x===b)); render(); });
+
+// ---------- loading: hosted JSON, remembered data, or Excel files ----------
+const MONIDX = {january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+function setData(out, d0, msg){
+  D0 = d0; DATA = out;
+  let last = 0; const scan = rows => { for (const r of rows) if (r[0] > last) last = r[0]; };
+  if (out.rech && out.rech.rows.length) scan(out.rech.rows); else ['chan','card','bund'].forEach(k => out[k] && scan(out[k].rows));
+  LAST = last; S.from = Math.max(0, LAST-27); S.to = LAST; $('preset').value = '28'; setGran('day', false);
+  $('from').min = $('to').min = iso(0); $('from').max = $('to').max = iso(LAST);
+  const y = dt(LAST).getUTCFullYear(); $('opt-py').textContent = String(y-1); $('opt-ppy').textContent = String(y-2);
+  $('loading').hidden = true; $('empty').hidden = true;
+  const have = [['rech','Recharge'],['chan','Channels'],['card','Card values'],['bund','Bundles']].filter(([k]) => out[k] && out[k].rows && out[k].rows.length).map(x=>x[1]);
+  const subs = out.subs && (out.subs.daily.length || out.subs.monthly.length) ? ' · subscriber counts' : '';
+  $('status').textContent = (msg ? msg + ' · ' : '') + 'Data: ' + have.join(', ') + subs + ' · to ' + fmtDay(LAST).replace(/ (\d\d)$/,' 20$1');
+  render();
+}
+function idb(mode, val){
+  return new Promise(res => { try {
+    const rq = indexedDB.open('recharge-explorer', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => { try { const tx = rq.result.transaction('kv', mode==='put'?'readwrite':'readonly'); const st = tx.objectStore('kv');
+      if (mode==='put'){ st.put(val, 'last'); tx.oncomplete = () => res(true); tx.onerror = () => res(false); }
+      else { const g = st.get('last'); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); } } catch(e){ res(null); } };
+    rq.onerror = () => res(null);
+  } catch(e){ res(null); } });
+}
+async function parseExcel(files){
+  if (!window.XLSX) throw new Error('The Excel reader did not load. Check your internet connection and reload.');
+  const found = {}, skipped = []; let minY = 9999;
+  for (const f of files){
+    $('status').textContent = 'Reading ' + f.name + '…';
+    await new Promise(r => setTimeout(r, 20));
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const A = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+    const hi = A.findIndex(r => r && r.some(c => c!=null && String(c).trim()==='Date - Year'));
+    if (hi < 0){ skipped.push(f.name); continue; }
+    const H = A[hi].map(c => c==null ? '' : String(c).trim());
+    const type = H.includes('L2Channel') ? 'chan' : H.includes('Card Value') ? 'card' : H.includes('BundleCategory') ? 'bund'
+      : H.includes('Daily Total') ? 'subsD' : H.includes('Monthly Total') ? 'subsM' : (H.includes('QTY') && H.includes('Sum of AMT')) ? 'rech' : null;
+    if (!type){ skipped.push(f.name); continue; }
+    const yc = H.indexOf('Date - Year');
+    const rows = A.slice(hi+1).filter(r => r && r[yc]!=null && !isNaN(+r[yc]));
+    for (const r of rows) minY = Math.min(minY, +r[yc]);
+    found[type] = { H, rows, c: n => H.indexOf(n), name: f.name };
+  }
+  if (!Object.keys(found).length) throw new Error('None of the files looked like a recharge export (no "Date - Year" heading found).');
+  const d0 = Date.UTC(minY, 0, 1);
+  const dayOf = (r, c) => { const y = +r[c('Date - Year')], m = MONIDX[String(r[c('Date - Month')]).trim().toLowerCase()], dd = parseInt(String(r[c('Day with Date')]), 10);
+    if (!m || !dd) return null; return Math.round((Date.UTC(y, m-1, dd) - d0) / DAY); };
+  const num = v => { const x = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g,'')); return isFinite(x) ? x : null; };
+  const NETI = { Mob:0, FBB:1, FWB:2 };
+  const sumInto = (map, key, vals) => { const o = map.get(key); if (o) for (let i=0;i<vals.length;i++) o[i]+=vals[i]; else map.set(key, vals.slice()); };
+  const out = {};
+  if (found.rech){ const F = found.rech, c = F.c, m = new Map();
+    for (const r of F.rows){ const a = num(r[c('Sum of AMT')]); if (a==null) continue; const n = NETI[r[c('Network')]]; if (n==null) continue; const d = dayOf(r,c); if (d==null) continue;
+      sumInto(m, d+'|'+n, [a, num(r[c('QTY')])||0]); }
+    out.rech = { nets:['Mobile','FBB','FWB'], rows: [...m].map(([k,v]) => { const [d,n] = k.split('|'); return [+d, +n, Math.round(v[0]*100)/100, v[1]]; }) }; }
+  if (found.chan){ const F = found.chan, c = F.c, m = new Map(), pk = new Map(), l3 = [];
+    for (const r of F.rows){ const a = num(r[c('Sum of AMT')]); if (a==null || a===0) continue; const d = dayOf(r,c); if (d==null) continue;
+      const key = r[c('L2Channel')] + '\u0001' + r[c('L3Channel')]; let p = pk.get(key); if (p==null){ p = l3.length; pk.set(key, p); l3.push({ l2: String(r[c('L2Channel')]), l3: String(r[c('L3Channel')]) }); }
+      const n = NETI[r[c('Network')]] ?? 3; sumInto(m, d+'|'+p+'|'+n, [a]); }
+    out.chan = { nets:['Mobile','FBB','FWB','Other'], l3, rows: [...m].map(([k,v]) => { const [d,p,n] = k.split('|'); return [+d, +p, +n, Math.round(v[0]*100)/100]; }) }; }
+  if (found.card){ const F = found.card, c = F.c, m = new Map(), vals = [], types = [];
+    for (const r of F.rows){ const a = num(r[c('Amt')]); const cv = num(r[c('Card Value')]); if (a==null || cv==null) continue; const d = dayOf(r,c); if (d==null) continue;
+      let vi = vals.indexOf(cv); if (vi<0){ vals.push(cv); vi = vals.length-1; } const tn = String(r[c('RechargeCard')]); let ti = types.indexOf(tn); if (ti<0){ types.push(tn); ti = types.length-1; }
+      sumInto(m, d+'|'+vi+'|'+ti, [a, num(r[c('Qty')])||0]); }
+    out.card = { values: vals, types, rows: [...m].map(([k,v]) => { const [d,vi,ti] = k.split('|'); return [+d, +vi, +ti, Math.round(v[0]*100)/100, v[1]]; }) };
+    const order = vals.map((v,i)=>[v,i]).sort((x,y)=>x[0]-y[0]); const remap = new Map(order.map(([v,i],j)=>[i,j])); out.card.values = order.map(x=>x[0]); out.card.rows.forEach(r => r[1] = remap.get(r[1])); }
+  if (found.bund){ const F = found.bund, c = F.c, m = new Map(), cats = [], pk = new Map(), plans = [];
+    for (const r of F.rows){ const a = num(r[c('Amt')]); if (a==null) continue; const d = dayOf(r,c); if (d==null) continue;
+      const cat = String(r[c('BundleCategory')]); let ci = cats.indexOf(cat); if (ci<0){ cats.push(cat); ci = cats.length-1; }
+      const net = r[c('Network')]==='Fixed' ? 1 : 0, key = ci+'\u0001'+r[c('Bundle')]+'\u0001'+net; let p = pk.get(key); if (p==null){ p = plans.length; pk.set(key,p); plans.push({ c: ci, n: String(r[c('Bundle')]), net }); }
+      sumInto(m, d+'|'+p, [a, num(r[c('Qty')])||0]); }
+    out.bund = { cats, plans, rows: [...m].map(([k,v]) => { const [d,p] = k.split('|'); return [+d, +p, Math.round(v[0]*100)/100, v[1]]; }) }; }
+  if (found.subsD || found.subsM){ out.subs = { daily: [], monthly: [] };
+    if (found.subsD){ const F = found.subsD, c = F.c, m = new Map();
+      for (const r of F.rows){ const v = num(r[c('Daily Total')]); const n = NETI[r[c('Network')]]; if (v==null || n==null) continue; const d = dayOf(r,c); if (d==null) continue; sumInto(m, d+'|'+n, [v]); }
+      out.subs.daily = [...m].map(([k,v]) => { const [d,n] = k.split('|'); return [+d, +n, v[0]]; }); }
+    if (found.subsM){ const F = found.subsM, c = F.c, m = new Map();
+      for (const r of F.rows){ const v = num(r[c('Monthly Total')]); const n = NETI[r[c('Network')]]; const mo = MONIDX[String(r[c('Date - Month')]).trim().toLowerCase()]; if (v==null || n==null || !mo) continue; sumInto(m, (+r[c('Date - Year')]*100+mo)+'|'+n, [v]); }
+      out.subs.monthly = [...m].map(([k,v]) => { const [ymk,n] = k.split('|'); return [+ymk, +n, v[0]]; }); } }
+  return { out, d0, skipped, names: Object.values(found).map(f=>f.name) };
+}
+$('files').onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  try {
+    const { out, d0, skipped } = await parseExcel(files);
+    // keep previously loaded datasets that weren't replaced, if they share the same start year
+    if (DATA && D0 === d0) for (const k of ['rech','chan','card','bund','subs']) if (!out[k] && DATA[k]) out[k] = DATA[k];
+    setData(out, d0, 'Loaded ' + (files.length - skipped.length) + ' file' + (files.length - skipped.length === 1 ? '' : 's') + (skipped.length ? ' (skipped: ' + skipped.join(', ') + ')' : ''));
+    idb('put', { d0, out });
+  } catch(err){ $('status').textContent = 'Could not read the files: ' + err.message; }
+  e.target.value = '';
+};
+async function load(){
+  // 1. data published alongside the page
+  try {
+    const names = ['rech','chan','card','bund','subs'], out = {};
+    for (const n of names){ const res = await fetch(n+'.json'); if (!res.ok) throw 0; out[n] = await res.json(); }
+    const cached = await idb('get');
+    if (cached && cached.out && cached.out.rech && cached.out.rech.rows.length){ let cl = 0; for (const r of cached.out.rech.rows) cl = Math.max(cl, r[0]);
+      const cachedLast = cached.d0 + cl*DAY, pubLast = Date.UTC(2022,0,1) + Math.max(...out.rech.rows.map(r=>r[0]))*DAY;
+      if (cachedLast > pubLast) return setData(cached.out, cached.d0, 'Showing the files you loaded last'); }
+    return setData(out, Date.UTC(2022,0,1), '');
+  } catch(e){}
+  // 2. data remembered from the last Excel load on this device
+  const cached = await idb('get');
+  if (cached && cached.out) return setData(cached.out, cached.d0, 'Showing the files you loaded last');
+  // 3. nothing yet
+  $('loading').hidden = true; $('empty').hidden = false;
+}
+load();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render); new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']}); } catch(e){}
+</script>

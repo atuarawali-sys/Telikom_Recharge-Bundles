@@ -1,0 +1,6 @@
+{
+  "name": "Recharge Explorer",
+  "description": "Telecom recharge, bundle plan, card value, channel, and subscriber frequency explorer for Excel and CSV exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
